@@ -4,7 +4,7 @@ namespace PANiXiDA.Core.Presentation.SignalR.SourceGenerators.Hubs.Documentation
 
 internal static class HubMethodDiscovery
 {
-    private const string TypedHub = "Microsoft.AspNetCore.SignalR.Hub<T>";
+    private const string TypedHub = HubMetadataNames.Hub + "<T>";
     private const string DisposeMethod = "Dispose";
 
     internal static List<(IMethodSymbol Method, bool Client)> Discover(INamedTypeSymbol hub)

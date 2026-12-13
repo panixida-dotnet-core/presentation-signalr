@@ -17,8 +17,35 @@ internal static class HubDocumentationEmitter
     private const string ClientTargetPrefix = "client:";
     private const string HubTargetPrefix = "hub:";
     private const string SummaryElement = "summary";
-    private const string OperationMetadata = "global::PANiXiDA.Core.ApiDocumentation.ApiOperationMetadata";
     private const string ContractName = "PANiXiDA.Core.Presentation.SignalR.Hubs.IDocumentedHubEndpoint";
+
+    private const string MethodIndent = HubSourceSyntax.StatementIndent + HubSourceSyntax.Indent;
+    private const string MemberIndent = MethodIndent + HubSourceSyntax.Indent;
+    private const string RegistrationStart = HubSourceSyntax.StatementIndent + HubMetadataNames.Documentation + "HubDocumentationRegistry.RegisterHub<";
+    private const string RegistrationArguments = ">(";
+    private const string RegistrationEnd = MethodIndent + "});";
+    private const string MethodCreation = MethodIndent + "new " + HubMetadataNames.Documentation + "HubMethodDescription";
+    private const string ParameterCreation = "new " + HubMetadataNames.Documentation + "HubParameterDescription";
+    private const string ArrayInitializer = "[] {";
+    private const string InitializerSeparator = ",";
+    private const string ParameterArray = HubSourceSyntax.ArgumentSeparator + ParameterCreation + ArrayInitializer;
+    private const string ResultTypeArgument = MethodIndent + "}" + HubSourceSyntax.ArgumentSeparator;
+    private const string ClientMethodArgument = HubSourceSyntax.ArgumentSeparator + "isClientMethod: ";
+    private const string StreamArgument = HubSourceSyntax.ArgumentSeparator + "isStream: ";
+    private const string SummaryArgument = HubSourceSyntax.ArgumentSeparator + "summary: ";
+    private const string AuthorizationArgument = HubSourceSyntax.ArgumentSeparator + "requiresAuthorization: ";
+    private const string ImplicitServicesArgument = HubSourceSyntax.ArgumentSeparator + "allowImplicitServices: ";
+    private const string MethodInitializer = ") {";
+    private const string MemberNameAssignment = MemberIndent + "MemberName = ";
+    private const string ResultSchemaAssignment = MemberIndent + "ResultSchema = ";
+    private const string DocumentationAssignment = MemberIndent + "Documentation = new " + HubSourceSyntax.GlobalPrefix
+        + "PANiXiDA.Core.ApiDocumentation.ApiOperationMetadata(";
+    private const string MethodEnd = ") },";
+    private const string ParameterSchemaStart = " { Schema = ";
+    private const string ParameterSchemaEnd = " }";
+    private const string NullLiteral = "null";
+    private const string TrueLiteral = "true";
+    private const string FalseLiteral = "false";
 
     internal static bool HasContract(INamedTypeSymbol hub) => hub.AllInterfaces.Any(type => type.ToDisplayString() == ContractName);
 
@@ -47,7 +74,7 @@ internal static class HubDocumentationEmitter
                 AppendMethod(result, method, target, client);
             }
 
-            result.AppendLine("            });");
+            result.AppendLine(RegistrationEnd);
         }
 
         return result.ToString();
@@ -55,9 +82,8 @@ internal static class HubDocumentationEmitter
 
     private static void AppendRegistration(StringBuilder result, INamedTypeSymbol hub)
     {
-        result.Append("        ").Append(HubMetadataNames.Documentation).Append("HubDocumentationRegistry.RegisterHub<")
-            .Append(HubMethodPayload.TypeName(hub)).AppendLine(">(")
-            .Append("            new ").Append(HubMetadataNames.Documentation).AppendLine("HubMethodDescription[] {");
+        result.Append(RegistrationStart).Append(HubMethodPayload.TypeName(hub)).AppendLine(RegistrationArguments)
+            .AppendLine(MethodCreation + ArrayInitializer);
     }
 
     private static string Target(IMethodSymbol method) => MethodAttributes(method).FirstOrDefault(attribute =>
@@ -68,42 +94,44 @@ internal static class HubDocumentationEmitter
     {
         var returnType = HubMethodPayload.Unwrap(method.ReturnType, out var resultStream);
         var parameters = method.Parameters.Where(parameter => HubMethodPayload.ShouldSerialize(parameter, resultStream, client));
-        result.Append("            new ").Append(HubMetadataNames.Documentation).Append("HubMethodDescription(")
-            .Append(Literal(target)).Append(", new ").Append(HubMetadataNames.Documentation).AppendLine("HubParameterDescription[] {");
+        result.Append(MethodCreation).Append('(').Append(Literal(target)).AppendLine(ParameterArray);
         foreach (var parameter in parameters)
         {
             AppendParameter(result, parameter, client);
         }
 
-        result.Append("            }, ").Append(returnType is null ? "null" : "typeof(" + HubMethodPayload.TypeName(returnType) + ")")
-            .Append(", isClientMethod: ").Append(Literal(client))
-            .Append(", isStream: ").Append(Literal(resultStream))
-            .Append(", summary: ").Append(Literal(Summary(method)))
-            .Append(", requiresAuthorization: ").Append(Literal(HasMetadata(method, AuthorizeData))).AppendLine(") {")
-            .Append("                MemberName = ").Append(Literal(method.Name)).AppendLine(",");
+        var resultType = returnType is null ? NullLiteral : HubSourceSyntax.TypeOfPrefix + HubMethodPayload.TypeName(returnType) + ')';
+        var summary = Summary(method);
+        result.Append(ResultTypeArgument).Append(resultType)
+            .Append(ClientMethodArgument).Append(Literal(client))
+            .Append(StreamArgument).Append(Literal(resultStream))
+            .Append(SummaryArgument).Append(Literal(summary))
+            .Append(AuthorizationArgument).Append(Literal(HasMetadata(method, AuthorizeData))).AppendLine(MethodInitializer)
+            .Append(MemberNameAssignment).Append(Literal(method.Name)).AppendLine(InitializerSeparator);
         if (returnType is not null && HubPayloadSchemaEmitter.Emit(returnType, isOutput: !client) is { } schema)
         {
-            result.Append("                ResultSchema = ").Append(schema).AppendLine(",");
+            result.Append(ResultSchemaAssignment).Append(schema).AppendLine(InitializerSeparator);
         }
 
-        result.Append("                Documentation = new ").Append(OperationMetadata).Append('(')
-            .Append(Literal(AttributeValue(method, HubOperationNames.EndpointNameAttribute) ?? method.Name)).Append(", ")
-            .Append(Literal(AttributeValue(method, EndpointSummaryAttribute) ?? Summary(method))).AppendLine(") },");
+        result.Append(DocumentationAssignment)
+            .Append(Literal(AttributeValue(method, HubOperationNames.EndpointNameAttribute) ?? method.Name))
+            .Append(HubSourceSyntax.ArgumentSeparator)
+            .Append(Literal(AttributeValue(method, EndpointSummaryAttribute) ?? summary)).AppendLine(MethodEnd);
     }
 
     private static void AppendParameter(StringBuilder result, IParameterSymbol parameter, bool client)
     {
         var payload = HubMethodPayload.StreamItem(parameter.Type, out var stream);
-        result.Append("                new ").Append(HubMetadataNames.Documentation).Append("HubParameterDescription(")
-            .Append(Literal(parameter.Name)).Append(", typeof(").Append(HubMethodPayload.TypeName(payload))
-            .Append("), ").Append(Literal(stream))
-            .Append(", allowImplicitServices: ").Append(Literal(parameter.GetAttributes().Length == 0)).Append(')');
+        result.Append(MemberIndent + ParameterCreation).Append('(').Append(Literal(parameter.Name))
+            .Append(HubSourceSyntax.ArgumentSeparator + HubSourceSyntax.TypeOfPrefix).Append(HubMethodPayload.TypeName(payload)).Append(')')
+            .Append(HubSourceSyntax.ArgumentSeparator).Append(Literal(stream))
+            .Append(ImplicitServicesArgument).Append(Literal(parameter.GetAttributes().Length == 0)).Append(')');
         if (HubPayloadSchemaEmitter.Emit(payload, isOutput: client) is { } schema)
         {
-            result.Append(" { Schema = ").Append(schema).Append(" }");
+            result.Append(ParameterSchemaStart).Append(schema).Append(ParameterSchemaEnd);
         }
 
-        result.AppendLine(",");
+        result.AppendLine(InitializerSeparator);
     }
 
     private static IEnumerable<AttributeData> MethodAttributes(IMethodSymbol method)
@@ -141,7 +169,7 @@ internal static class HubDocumentationEmitter
         return summary is null ? null : string.Join(" ", summary.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
-    private static string Literal(string? value) => value is null ? "null" : SymbolDisplay.FormatLiteral(value, true);
+    private static string Literal(string? value) => value is null ? NullLiteral : SymbolDisplay.FormatLiteral(value, true);
 
-    private static string Literal(bool value) => value ? "true" : "false";
+    private static string Literal(bool value) => value ? TrueLiteral : FalseLiteral;
 }

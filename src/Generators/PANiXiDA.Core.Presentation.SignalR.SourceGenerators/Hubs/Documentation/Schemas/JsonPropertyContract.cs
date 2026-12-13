@@ -16,6 +16,9 @@ internal static class JsonPropertyContract
     private const string JsonPropertyNameAttribute = JsonSerialization + "JsonPropertyNameAttribute";
     private const string SetsRequiredMembersAttribute = CodeAnalysis + "SetsRequiredMembersAttribute";
 
+    private const string ConvertNamePrefix = HubSourceSyntax.NamingPolicyParameter + "?.ConvertName(";
+    private const string OriginalNameFallback = ") ?? ";
+
     private const int JsonIgnoreNever = 0;
     private const int JsonIgnoreAlways = 1;
     private const int JsonIgnoreWhenWritingDefault = 2;
@@ -180,9 +183,13 @@ internal static class JsonPropertyContract
 
     internal static string PropertyName(IPropertySymbol property)
     {
-        return GetAttribute(property, JsonPropertyNameAttribute)?.ConstructorArguments[0].Value is string name
-            ? Literal(name)
-            : $"naming?.ConvertName({Literal(property.Name)}) ?? {Literal(property.Name)}";
+        if (GetAttribute(property, JsonPropertyNameAttribute)?.ConstructorArguments[0].Value is string name)
+        {
+            return Literal(name);
+        }
+
+        var originalName = Literal(property.Name);
+        return ConvertNamePrefix + originalName + OriginalNameFallback + originalName;
     }
 
     private static bool HasAttribute(ISymbol symbol, string name) => GetAttribute(symbol, name) is not null;

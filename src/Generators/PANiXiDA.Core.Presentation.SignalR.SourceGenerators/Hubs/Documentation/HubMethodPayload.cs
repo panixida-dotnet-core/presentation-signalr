@@ -13,7 +13,7 @@ internal static class HubMethodPayload
     private const string GetAwaiterMethod = "GetAwaiter";
     private const string IsCompletedProperty = "IsCompleted";
     private const string GetResultMethod = "GetResult";
-    private const string ObjectType = "global::System.Object";
+    private const string ObjectType = HubSourceSyntax.GlobalPrefix + "System.Object";
 
     internal static bool IsSupported(IMethodSymbol method, bool client)
     {

@@ -13,11 +13,15 @@ internal sealed class HubPayloadSchemaEmitter(bool isOutput)
     private const string RequiredKeyword = "required";
     private const string ObjectType = "object";
     private const string ArrayType = "array";
+    private const string NullType = "null";
     private const string SystemNamespace = "System";
 
-    private const string JsonObjectType = "global::System.Text.Json.Nodes.JsonObject";
-    private const string JsonArrayType = "global::System.Text.Json.Nodes.JsonArray";
-    private const string SchemaType = HubMetadataNames.Documentation + "HubPayloadSchema";
+    private const string JsonNodesNamespace = HubSourceSyntax.GlobalPrefix + "System.Text.Json.Nodes.";
+    private const string ObjectInitializer = "new " + JsonNodesNamespace + "JsonObject { ";
+    private const string ObjectEnd = " }";
+    private const string ArrayCreation = "new " + JsonNodesNamespace + "JsonArray(";
+    private const string SchemaCreation = "new " + HubMetadataNames.Documentation + "HubPayloadSchema(static "
+        + HubSourceSyntax.NamingPolicyParameter + " => ";
     private const int MaxObjectDepth = 64;
 
     private readonly HashSet<ITypeSymbol> _types = new(SymbolEqualityComparer.Default);
@@ -34,9 +38,9 @@ internal sealed class HubPayloadSchemaEmitter(bool isOutput)
 
         var types = emitter._types.Select(type => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
             .OrderBy(name => name, StringComparer.Ordinal)
-            .Select(name => $"typeof({name})");
+            .Select(name => HubSourceSyntax.TypeOfPrefix + name + ')');
 
-        return $"new {SchemaType}(static naming => {schema}, {string.Join(", ", types)})";
+        return SchemaCreation + schema + HubSourceSyntax.ArgumentSeparator + string.Join(HubSourceSyntax.ArgumentSeparator, types) + ')';
     }
 
     private string? Build(ITypeSymbol type, bool enforceReferenceNullability = false)
@@ -143,18 +147,18 @@ internal sealed class HubPayloadSchemaEmitter(bool isOutput)
             }
 
             var name = JsonPropertyContract.PropertyName(property);
-            properties.Add($"{{ {name}, {schema} }}");
+            properties.Add($"{{ {name}{HubSourceSyntax.ArgumentSeparator}{schema} }}");
             if (JsonPropertyContract.IsRequired(isOutput, property, parameter, ignoreCondition, setsRequiredMembers))
             {
                 required.Add(name);
             }
         }
 
-        var propertiesExpression = $"new {JsonObjectType} {{ {string.Join(", ", properties)} }}";
+        var propertiesExpression = InitializeObject(properties);
         return required.Count == 0
             ? Object((TypeKeyword, TypeValue(ObjectType, nullable)), (PropertiesKeyword, propertiesExpression))
             : Object((TypeKeyword, TypeValue(ObjectType, nullable)), (PropertiesKeyword, propertiesExpression),
-                (RequiredKeyword, $"new {JsonArrayType}({string.Join(", ", required)})"));
+                (RequiredKeyword, ArrayCreation + string.Join(HubSourceSyntax.ArgumentSeparator, required) + ')'));
     }
 
     private string? BuildProperty(IPropertySymbol property, IParameterSymbol? parameter)
@@ -169,11 +173,14 @@ internal sealed class HubPayloadSchemaEmitter(bool isOutput)
     }
 
     private static string TypeValue(string type, bool nullable) => nullable
-        ? $"new {JsonArrayType}({Literal(type)}, \"null\")"
+        ? ArrayCreation + Literal(type) + HubSourceSyntax.ArgumentSeparator + Literal(NullType) + ')'
         : Literal(type);
 
     private static string Object(params (string Name, string Value)[] properties) =>
-        $"new {JsonObjectType} {{ {string.Join(", ", properties.Select(property => $"[{Literal(property.Name)}] = {property.Value}"))} }}";
+        InitializeObject(properties.Select(property => $"[{Literal(property.Name)}] = {property.Value}"));
+
+    private static string InitializeObject(IEnumerable<string> entries) =>
+        ObjectInitializer + string.Join(HubSourceSyntax.ArgumentSeparator, entries) + ObjectEnd;
 
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, true);
 }

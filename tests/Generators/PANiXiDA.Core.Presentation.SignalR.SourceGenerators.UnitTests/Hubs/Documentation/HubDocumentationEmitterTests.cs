@@ -51,6 +51,26 @@ public sealed class HubDocumentationEmitterTests
         generated.ShouldNotContain("GetMethods(");
     }
 
+    [Fact(DisplayName = "Generated method descriptions preserve stream, authorization, documentation and parameter metadata")]
+    public void Generate_ShouldDescribeAuthorizedStream()
+    {
+        const string method = """
+            /// <summary>Reads {state}.</summary>
+            [Microsoft.AspNetCore.Authorization.Authorize]
+            [Microsoft.AspNetCore.SignalR.HubMethodName("wire-read")]
+            public System.Collections.Generic.IAsyncEnumerable<string> Read(string key) => throw new System.NotSupportedException();
+            """;
+        const string expectedArguments = """isClientMethod: false, isStream: true, summary: "Reads {state}.", requiresAuthorization: true""";
+
+        var (result, _) = Compile(DocumentedSource(method));
+
+        var generated = result.GeneratedTrees.Single().ToString();
+        generated.ShouldContain(expectedArguments, Case.Sensitive);
+        generated.ShouldContain("MemberName = \"Read\"", Case.Sensitive);
+        generated.ShouldContain("HubMethodDescription(\"wire-read\"", Case.Sensitive);
+        generated.ShouldContain("""HubParameterDescription("key", typeof(string), false, allowImplicitServices: true)""", Case.Sensitive);
+    }
+
     [Theory(DisplayName = "Standard endpoint attributes generate display metadata independently of wire names")]
     [InlineData("\"Readable operation\"", "\"Readable description\"", "Readable operation", "Readable description")]
     [InlineData("null", "null", "Read", "XML fallback")]
