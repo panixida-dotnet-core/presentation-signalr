@@ -10,8 +10,11 @@ namespace PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests.Hubs;
 
 public sealed class HubOperationNameAnalyzerTests
 {
-    private static readonly MetadataReference[] References = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-        .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+    private static readonly MetadataReference[] References =
+    [
+        .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path))
+    ];
 
     [Theory(DisplayName = "Both mapping extensions report only the blank name argument, including in generated code")]
     [InlineData("Map.cs", "builder.WithOperation(\"Read\", \"\")", "\"\"")]

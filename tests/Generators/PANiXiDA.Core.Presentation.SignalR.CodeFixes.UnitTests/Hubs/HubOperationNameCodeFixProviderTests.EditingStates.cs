@@ -66,9 +66,9 @@ public sealed partial class HubOperationNameCodeFixProviderTests
 
         var updated = await ApplyAsync((await ActionsAsync(document)).ShouldHaveSingleItem());
 
-        var result = await AnalyzeAsync(updated.GetProject(document.Project.Id)!, Token);
-        result.Diagnostics.ShouldBeEmpty();
-        result.Generated.ShouldContain("ApiOperationMetadata(\"Read\"");
+        var (diagnostics, generated) = await AnalyzeAsync(updated.GetProject(document.Project.Id)!, Token);
+        diagnostics.ShouldBeEmpty();
+        generated.ShouldContain("ApiOperationMetadata(\"Read\"");
     }
 
     [Fact(DisplayName = "A document without a semantic model has no code fixes")]

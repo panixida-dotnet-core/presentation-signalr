@@ -13,8 +13,11 @@ namespace PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests.Hubs;
 
 internal sealed class HubFixWorkspace : FixAllContext.DiagnosticProvider
 {
-    private static readonly MetadataReference[] References = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-        .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+    private static readonly MetadataReference[] References =
+    [
+        .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path))
+    ];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
