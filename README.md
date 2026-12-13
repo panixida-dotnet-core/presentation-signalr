@@ -47,9 +47,6 @@ IDEs offer code fixes with Fix All for a document, project or solution.
 
 ### Minimal setup
 
-The quick start uses a single `Game.Host` project. For a separate presentation
-module, see the [matchmaking example](#asyncapi-documentation).
-
 ```csharp
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.SignalR;
@@ -349,24 +346,10 @@ and [configuration source generator documentation](https://learn.microsoft.com/d
 
 ## AsyncAPI documentation
 
-Implement `IDocumentedHubEndpoint` to describe a hub. In assemblies ending in
-`.Presentation`, the package checks the module layout at build time. This example
-uses a JIT host and a `Game.Presentation` project with the following files.
-
-```text
-Game.Presentation/
-└── Features/Matches/Streaming/Search/
-    ├── MatchmakingHub.cs
-    ├── IMatchmakingClient.cs
-    ├── Requests/GetState/SearchState.cs
-    └── Notifications/StateChanged/SearchStateChanged.cs
-```
-
-In `MatchmakingHub.cs`, map the hub and describe its operations.
+In `Game.Host`, implement `IDocumentedHubEndpoint` to describe the hub and its operations.
 
 ```csharp
 using Asp.Versioning;
-using Game.Presentation.Features.Matches.Streaming.Search.Requests.GetState;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -374,9 +357,7 @@ using Microsoft.AspNetCore.SignalR;
 using PANiXiDA.Core.ApiDocumentation;
 using PANiXiDA.Core.Presentation.SignalR.Hubs;
 
-namespace Game.Presentation.Features.Matches.Streaming.Search;
-
-public sealed class MatchmakingHub : Hub<IMatchmakingClient>, IDocumentedHubEndpoint
+public sealed class MatchmakingHub : Hub, IDocumentedHubEndpoint
 {
     public static string Name => "matchmaking";
     public static string Summary => "Matchmaking";
@@ -396,35 +377,8 @@ public sealed class MatchmakingHub : Hub<IMatchmakingClient>, IDocumentedHubEndp
     [EndpointSummary("Reads search state by identifier.")]
     public Task<SearchState> GetState(Guid searchId) => Task.FromResult(new SearchState(searchId));
 }
-```
-
-In `IMatchmakingClient.cs`, define the callback for connected clients.
-
-```csharp
-using Game.Presentation.Features.Matches.Streaming.Search.Notifications.StateChanged;
-
-namespace Game.Presentation.Features.Matches.Streaming.Search;
-
-public interface IMatchmakingClient
-{
-    Task StateChanged(SearchStateChanged update);
-}
-```
-
-In `Requests/GetState/SearchState.cs`, define the reply to `GetState`.
-
-```csharp
-namespace Game.Presentation.Features.Matches.Streaming.Search.Requests.GetState;
 
 public sealed record SearchState(Guid SearchId);
-```
-
-In `Notifications/StateChanged/SearchStateChanged.cs`, define the callback payload.
-
-```csharp
-namespace Game.Presentation.Features.Matches.Streaming.Search.Notifications.StateChanged;
-
-public sealed record SearchStateChanged(Guid SearchId, string Status);
 ```
 
 `Name` identifies the module. `Summary` supplies the channel title and the document title with a version label such as `v1`. A trailing `SignalR` qualifier is omitted from the channel title. `info.version` contains the full contract version from `ApiVersion`. `ApiVersion` comes from `Asp.Versioning.Abstractions`. `IsDeprecated` defaults to false. Existing `IHubEndpoint` implementations remain valid without documentation.
@@ -455,7 +409,7 @@ app.UseSignalR(typeof(MatchmakingHub).Assembly);
 app.UseApiDocumentation();
 ```
 
-The host imports `Game.Presentation.Features.Matches.Streaming.Search`, the SignalR extensions and `PANiXiDA.Core.Presentation.Scalar.DependencyInjection`. Generated schemas cover arguments, results, stream items and typed callbacks with scalar values, nullable types, arrays, common generic collections, string-keyed dictionaries and DTOs with public properties. Property names follow the SignalR JSON naming policy.
+The host uses the SignalR and `PANiXiDA.Core.Presentation.Scalar.DependencyInjection` namespaces. Generated schemas cover arguments, results, stream items and typed callbacks with scalar values, nullable types, arrays, common generic collections, string-keyed dictionaries and DTOs with public properties. Property names follow the SignalR JSON naming policy.
 
 Single serialized arguments use `items` with a named local `$defs` schema, so Scalar shows the argument type and expandable DTO fields. Multiple arguments retain positional `prefixItems` schemas. Both forms preserve the exact argument count and JSON serialization contract.
 
