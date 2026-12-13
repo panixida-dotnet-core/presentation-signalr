@@ -11,7 +11,6 @@ internal sealed class StreamingSource(string? projectDirectory)
     private const string MissingDirectory = "requires the project directory (MSBuild ProjectDir) to verify its streaming layout.";
     private const string MissingDeclaration = "must have a matching source declaration in the project.";
     private const string SourceExtension = ".cs";
-    private const string GeneratedExtension = ".g.cs";
     private const string IntermediateFolder = "obj";
     private const string OutputFolder = "bin";
     private readonly string? _root = string.IsNullOrWhiteSpace(projectDirectory) ? null : Normalize(projectDirectory!).TrimEnd(Separator) + Separator;
@@ -66,8 +65,8 @@ internal sealed class StreamingSource(string? projectDirectory)
     }
 
     private static bool IsGeneratedHint(string path) =>
-        path[0] != Separator && !path.Contains(':')
-        && path.EndsWith(GeneratedExtension, StringComparison.OrdinalIgnoreCase);
+        path[0] is not (Separator or '.') && !path.Contains(':')
+        && path.IndexOf(Separator) < path.LastIndexOf(Separator);
 
     private static string Normalize(string path) => path.Replace(WindowsSeparator, Separator);
 

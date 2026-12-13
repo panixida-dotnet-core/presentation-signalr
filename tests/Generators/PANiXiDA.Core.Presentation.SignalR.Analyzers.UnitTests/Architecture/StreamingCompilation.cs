@@ -28,13 +28,23 @@ internal static class StreamingCompilation
         CompileAsync(files);
 
     internal static async Task<ImmutableArray<Diagnostic>> CompileAsync(
-        (string Path, string Source)[] files, string assembly = Assembly, string? project = Project, bool includeSignalR = true)
+        (string Path, string Source)[] files,
+        string assembly = Assembly,
+        string? project = Project,
+        bool includeSignalR = true,
+        IIncrementalGenerator? generator = null)
     {
         var token = TestContext.Current.CancellationToken;
         var trees = files.Select(file => CSharpSyntaxTree.ParseText(file.Source, path: file.Path, cancellationToken: token));
         var references = includeSignalR ? References : References.Where(reference =>
             !reference.Display!.Contains("SignalR", StringComparison.Ordinal));
-        var compilation = CSharpCompilation.Create(assembly, trees, references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        Compilation compilation = CSharpCompilation.Create(assembly, trees, references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        if (generator is not null)
+        {
+            CSharpGeneratorDriver.Create(generator).RunGeneratorsAndUpdateCompilation(compilation, out compilation, out var errors, token);
+            errors.ShouldBeEmpty();
+        }
+
         compilation.GetDiagnostics(token).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
         var options = new AnalyzerOptions([], new OptionsProvider(project));
 

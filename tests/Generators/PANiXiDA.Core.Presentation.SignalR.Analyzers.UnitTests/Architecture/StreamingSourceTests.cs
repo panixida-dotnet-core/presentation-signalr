@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis;
+
 using static PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests.Architecture.StreamingCompilation;
 
 namespace PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests.Architecture;
@@ -15,6 +17,7 @@ public sealed class StreamingSourceTests
     [InlineData(Project + "Extra/Features/Matches/Streaming/State/StateHub.cs")]
     [InlineData("/linked/Features/Matches/Streaming/State/StateHub.cs")]
     [InlineData("D:\\linked\\Features\\Matches\\Streaming\\State\\StateHub.cs")]
+    [InlineData("../linked/StateHub.cs")]
     [InlineData("Other/StateHub.cs")]
     [InlineData("StateHub.cs")]
     public async Task Analyze_ShouldRejectMisplacedFiles(string path)
@@ -82,6 +85,24 @@ public sealed class StreamingSourceTests
         diagnostics.ShouldBeEmpty();
     }
 
+    [Fact(DisplayName = "A generator can supplement an operation with a plain .cs hint name")]
+    public async Task Analyze_ShouldAllowGeneratedCompanionsWithPlainHintNames()
+    {
+        var diagnostics = await CompileAsync(
+            [(HubPath, Source), (Folder + "/Requests/Watch/Mapper.cs", $"{Request} partial class Mapper;")],
+            generator: new MapperGenerator());
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "A generated operation with a plain .cs hint still needs a physical source")]
+    public async Task Analyze_ShouldRejectGeneratedOnlyOperationsWithPlainHintNames()
+    {
+        var diagnostic = (await CompileAsync([(HubPath, Source)], generator: new MapperGenerator())).ShouldHaveSingleItem();
+
+        diagnostic.GetMessage().ShouldContain("matching source declaration");
+    }
+
     [Theory(DisplayName = "A hub cannot exist exclusively in build output or a tree without a usable path")]
     [InlineData(Project + "/obj/Generated.cs")]
     [InlineData(Project + "/BIN/Generated.cs")]
@@ -129,5 +150,12 @@ public sealed class StreamingSourceTests
 
         diagnostic.Location.SourceTree!.FilePath.ShouldBe(path);
         diagnostic.GetMessage().ShouldContain("Requests/Watch/Models");
+    }
+
+    private sealed class MapperGenerator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context) =>
+            context.RegisterPostInitializationOutput(static output =>
+                output.AddSource("Mapper.cs", $"{Request} partial class Mapper;"));
     }
 }
