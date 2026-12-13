@@ -42,6 +42,9 @@ Application or Mediator packages. Result mapping uses `PANiXiDA.Core.ResultPatte
 dotnet add package PANiXiDA.Core.Presentation.SignalR
 ```
 
+Keep analyzer assets enabled for source generation and diagnostics. Supported
+IDEs offer code fixes with Fix All for a document, project or solution.
+
 ### Minimal setup
 
 ```csharp
@@ -126,18 +129,16 @@ slashes. Trailing slashes are removed from mapped routes.
 
 ### Assembly discovery
 
-Reference this package directly in every project declaring mapped hubs, with
-analyzer assets enabled. The included incremental source generator emits direct
-calls to each hub's static `IHubEndpoint.Map` contract and registers them through
-a module initializer. Hub constructors are not invoked during discovery; SignalR
-still creates hub instances through the host's DI container when needed.
+Reference this package directly in every project that declares mapped hubs.
+The incremental source generator emits direct calls to each hub's static
+`IHubEndpoint.Map` method and registers them through a module initializer.
+Discovery runs without constructing hubs. SignalR creates hub instances
+through the host's DI container when needed.
 
 `UseSignalR(params Assembly[] assemblies)` preserves assembly argument order and
 maps hubs in ordinal type-name order within each assembly. Repeated assembly
-arguments are ignored. Abstract and unmarked types are skipped. Accessible
-internal and nested hubs are supported. Open generic, private, protected and
-file-local hub types are rejected with `PSIGNALR101`. Mapping contracts on
-non-hub types produce `PSIGNALR102`.
+arguments are ignored. Discovery covers concrete `IHubEndpoint` implementations,
+including accessible internal and nested hubs.
 
 An assembly without generated registration fails at startup with instructions
 to enable the package's analyzers and rebuild. Assemblies with an empty generated
@@ -384,10 +385,6 @@ public sealed record SearchState(Guid SearchId);
 
 Operation names and summaries are resolved independently, in this order: Map builder overrides, `Operations`, standard `EndpointName`/`EndpointSummary` attributes, XML summary and CLR method name. `Operations` defaults to empty. Null summaries inherit lower-priority descriptions; an empty string clears them. Entries use CLR method names through `nameof`, even when `HubMethodName` changes the wire target. Display names never change client calls or stable document IDs.
 
-An empty `EndpointName` can be removed to use the CLR method name. When a
-mapping override only supplies a summary, omit `name` or pass `null` to keep
-the existing display name. A blank string is invalid.
-
 Messages and replies use the resolved operation name for display titles: `GetState request`, `GetState response`, `Watch stream`, `Upload / updates stream`, or `Changed notification`. Typed callbacks returning a value use request/response titles. Technical message names, component keys, references, and payload schemas stay unchanged.
 
 Each mapped hub path has one channel shared by invocations, callbacks, streams, and replies. Replies stay under their operation's `Replies` section. Multiple hubs with the same `Name`, `Summary`, and `ApiVersion` share a document; different paths remain separate channels and different modules or versions remain separate documents.
@@ -398,7 +395,7 @@ Operation keys use short names derived from the SignalR targets, such as `state-
 
 Typed callbacks use `client.MethodName` keys in `Operations` and `WithClientOperation(nameof(IClient.MethodName), name: ..., summary: ...)` in Map. Unknown method/callback names fail explicitly. Dictionaries are snapshotted per hub; builder overrides belong to the mapped path.
 
-The generator discovers inherited methods, async results, typed callbacks and both streaming directions without runtime reflection discovery. Hub lifecycle methods are excluded. Typed client callbacks named `Dispose` remain documented. DI parameters, streaming cancellation tokens and trailing callback cancellation tokens are excluded. Unsupported method signatures or duplicate targets produce a build diagnostic.
+The generator discovers inherited methods, async results, typed callbacks and both streaming directions without runtime reflection discovery. Hub lifecycle methods are excluded. Typed client callbacks named `Dispose` remain documented. DI parameters, streaming cancellation tokens and trailing callback cancellation tokens are excluded.
 
 Custom awaitables supported by the SignalR dispatcher, such as the return value of `ConfigureAwait`, are documented using their awaited result. Use `Task` or `ValueTask` for Native AOT hub methods.
 
@@ -427,39 +424,6 @@ AsyncAPI derives Bearer from the hub endpoint's effective ASP.NET Core authoriza
 `x-signalr` contains the SignalR metadata consumed by the console. Its `transports` field lists the allowed transports; no separate `transportProtocol` marker is emitted.
 
 Versions describe documents; routes and transport negotiation remain application-owned. ASP.NET Core restrictions for `Hub<TClient>` and value-type upload streams remain.
-
-## Project Structure
-
-The package supplies a source generator, a diagnostic analyzer and code fixes
-for supported Roslyn editors. Fix All works within a document, project or
-solution. The Roslyn components share contract checks and diagnostic IDs
-through `Shared` and run outside the application.
-
-```text
-.
-├── src/
-│   ├── Generators/
-│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers/
-│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes/
-│   │   ├── PANiXiDA.Core.Presentation.SignalR.Shared/
-│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators/
-│   └── PANiXiDA.Core.Presentation.SignalR/
-├── tests/
-│   ├── Generators/
-│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests/
-│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests/
-│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/
-│   ├── PANiXiDA.Core.Presentation.SignalR.IntegrationTests/
-│   └── PANiXiDA.Core.Presentation.SignalR.UnitTests/
-├── Directory.Build.props
-├── Directory.Build.targets
-├── Directory.Packages.props
-├── global.json
-├── version.json
-├── icon.png
-├── LICENSE
-└── README.md
-```
 
 ## Development
 
@@ -494,13 +458,44 @@ package source, shared build settings, README and icon.
 ## Package Contents
 
 The NuGet package includes the `net10.0` library, XML documentation, README,
-license metadata, icon and repository metadata. The `netstandard2.0` Roslyn
-assemblies ship under `analyzers/dotnet/cs`. Runtime dependencies include
-Redis integration, `Asp.Versioning.Abstractions`, `PANiXiDA.Core.ApiDocumentation`,
-`PANiXiDA.Core.ResultPattern`, and `Nerdbank.MessagePack.SignalR`.
+license metadata, icon and repository metadata. The Roslyn source generator,
+analyzer, IDE code fixes and their shared library target `netstandard2.0` and
+ship under `analyzers/dotnet/cs`.
+
+Runtime dependencies include Redis integration, `Asp.Versioning.Abstractions`,
+`PANiXiDA.Core.ApiDocumentation`, `PANiXiDA.Core.ResultPattern` and
+`Nerdbank.MessagePack.SignalR`.
 PolyType supplies the MessagePack type shape generator.
 Microsoft's SignalR Client, MessagePack protocol, and Testcontainers are test-only.
 A symbols package is produced by the repository's packaging settings.
+
+## Project Structure
+
+```text
+.
+├── src/
+│   ├── Generators/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Shared/
+│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators/
+│   └── PANiXiDA.Core.Presentation.SignalR/
+├── tests/
+│   ├── Generators/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests/
+│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/
+│   ├── PANiXiDA.Core.Presentation.SignalR.IntegrationTests/
+│   └── PANiXiDA.Core.Presentation.SignalR.UnitTests/
+├── Directory.Build.props
+├── Directory.Build.targets
+├── Directory.Packages.props
+├── global.json
+├── version.json
+├── icon.png
+├── LICENSE
+└── README.md
+```
 
 ## License
 
