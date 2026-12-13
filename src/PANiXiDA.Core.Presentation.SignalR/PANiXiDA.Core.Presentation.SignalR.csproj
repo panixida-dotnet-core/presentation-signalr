@@ -31,9 +31,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../PANiXiDA.Core.Presentation.SignalR.Generators/PANiXiDA.Core.Presentation.SignalR.Generators.csproj"
+        <ProjectReference Include="../Generators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.csproj"
                           OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
-        <None Include="../PANiXiDA.Core.Presentation.SignalR.Generators/bin/$(Configuration)/netstandard2.0/PANiXiDA.Core.Presentation.SignalR.Generators.dll"
+        <None Include="../Generators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators/bin/$(Configuration)/netstandard2.0/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.dll"
               Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     </ItemGroup>
 </Project>

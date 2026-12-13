@@ -5,7 +5,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace PANiXiDA.Core.Presentation.SignalR.Generators.Hubs;
+using PANiXiDA.Core.Presentation.SignalR.SourceGenerators.Hubs.Documentation;
+
+namespace PANiXiDA.Core.Presentation.SignalR.SourceGenerators.Hubs;
 
 /// <summary>Generates direct hub mapping calls for each consuming assembly.</summary>
 [Generator(LanguageNames.CSharp)]
@@ -13,24 +15,10 @@ public sealed class HubRegistrationGenerator : IIncrementalGenerator
 {
     private const string ContractName = "PANiXiDA.Core.Presentation.SignalR.Hubs.IHubEndpoint";
     private const string RegistryName = "PANiXiDA.Core.Presentation.SignalR.Hubs.HubRegistry";
-    private const string HubName = "Microsoft.AspNetCore.SignalR.Hub";
-    private const string Category = "HubRegistration";
-
-    private static readonly DiagnosticDescriptor UnsupportedType = new(
-        "PANSIGNALRSG001",
-        "Hub registration requires accessible closed types",
-        "Hub '{0}' must be a non-generic type accessible from generated code; private, protected and file-local types are not supported",
-        Category,
-        DiagnosticSeverity.Error,
-        true);
-
-    private static readonly DiagnosticDescriptor NotAHub = new(
-        "PANSIGNALRSG002",
-        "Hub registration requires a SignalR hub",
-        "Type '{0}' implements IHubEndpoint but does not derive from Microsoft.AspNetCore.SignalR.Hub",
-        Category,
-        DiagnosticSeverity.Error,
-        true);
+    private const string BuilderName = "PANiXiDA.Core.Presentation.SignalR.Hubs.HubMapBuilder";
+    private const string SourceHint = "HubRegistrations.g.cs";
+    private const string LegacyGeneratedCodeTool = "PANiXiDA.Core.Presentation.SignalR.Generators";
+    private const string GeneratedCodeVersion = "1.0";
 
     /// <summary>Registers semantic discovery of concrete hub mapping contracts.</summary>
     /// <param name="context">The incremental generator initialization context.</param>
@@ -63,21 +51,22 @@ public sealed class HubRegistrationGenerator : IIncrementalGenerator
         {
             context.CancellationToken.ThrowIfCancellationRequested();
             var mapped = type.AllInterfaces.Any(item => SymbolEqualityComparer.Default.Equals(item, contract));
-            var documented = IsHub(type) && HubDocumentationEmitter.HasContract(type);
+            var isHub = IsHub(type);
+            var documented = isHub && HubDocumentationEmitter.HasContract(type);
             if (!mapped && !documented)
             {
                 continue;
             }
 
-            if (!IsHub(type))
+            if (!isHub)
             {
-                context.ReportDiagnostic(Diagnostic.Create(NotAHub, type.Locations[0], type.ToDisplayString()));
+                context.ReportDiagnostic(Diagnostic.Create(HubDiagnostics.NotAHub, type.Locations[0], type.ToDisplayString()));
                 continue;
             }
 
             if (!IsSupportedType(type, compilation))
             {
-                context.ReportDiagnostic(Diagnostic.Create(UnsupportedType, type.Locations[0], type.ToDisplayString()));
+                context.ReportDiagnostic(Diagnostic.Create(HubDiagnostics.UnsupportedType, type.Locations[0], type.ToDisplayString()));
                 continue;
             }
 
@@ -92,14 +81,14 @@ public sealed class HubRegistrationGenerator : IIncrementalGenerator
             }
         }
 
-        context.AddSource("HubRegistrations.g.cs", SourceText.From(BuildSource(hubs, documentedHubs, context), Encoding.UTF8));
+        context.AddSource(SourceHint, SourceText.From(BuildSource(hubs, documentedHubs, context), Encoding.UTF8));
     }
 
     private static bool IsHub(INamedTypeSymbol type)
     {
         for (var current = type.BaseType; current is not null; current = current.BaseType)
         {
-            if (current.ToDisplayString() == HubName)
+            if (current.ToDisplayString() == HubMetadataNames.Hub)
             {
                 return true;
             }
@@ -148,7 +137,7 @@ public sealed class HubRegistrationGenerator : IIncrementalGenerator
             #nullable enable
             #pragma warning disable CA2255
 
-            [global::System.CodeDom.Compiler.GeneratedCode("PANiXiDA.Core.Presentation.SignalR.Generators", "1.0")]
+            [global::System.CodeDom.Compiler.GeneratedCode("{{LegacyGeneratedCodeTool}}", "{{GeneratedCodeVersion}}")]
             file static class GeneratedHubRegistrations
             {
                 [global::System.Runtime.CompilerServices.ModuleInitializer]
@@ -160,7 +149,7 @@ public sealed class HubRegistrationGenerator : IIncrementalGenerator
             {{HubDocumentationEmitter.Build(documentedHubs, context)}}
                 }
 
-                private static void MapHubs(global::PANiXiDA.Core.Presentation.SignalR.Hubs.HubMapBuilder hubs)
+                private static void MapHubs(global::{{BuilderName}} hubs)
                 {
             {{mappings}}
                 }

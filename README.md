@@ -426,16 +426,30 @@ Versions describe documents; routes and transport negotiation remain application
 
 ## Project Structure
 
+The NuGet reference stays the same. Projects that reference the generator
+directly should use `PANiXiDA.Core.Presentation.SignalR.SourceGenerators`
+as an analyzer. The generator keeps the existing `GeneratedCode` tool name
+so tooling can still identify generated hub registrations.
+
 ```text
-src/
-  PANiXiDA.Core.Presentation.SignalR.Generators/
-  PANiXiDA.Core.Presentation.SignalR/
-    Configurations/
-    DependencyInjection/
-    Hubs/
-tests/
-  PANiXiDA.Core.Presentation.SignalR.UnitTests/
-  PANiXiDA.Core.Presentation.SignalR.IntegrationTests/
+.
+├── src/
+│   ├── Generators/
+│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators/
+│   └── PANiXiDA.Core.Presentation.SignalR/
+├── tests/
+│   ├── Generators/
+│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/
+│   ├── PANiXiDA.Core.Presentation.SignalR.IntegrationTests/
+│   └── PANiXiDA.Core.Presentation.SignalR.UnitTests/
+├── Directory.Build.props
+├── Directory.Build.targets
+├── Directory.Packages.props
+├── global.json
+├── version.json
+├── icon.png
+├── LICENSE
+└── README.md
 ```
 
 ## Development
@@ -452,10 +466,11 @@ Hosting tests start Kestrel on `127.0.0.1` with an OS-assigned port and use real
 HTTP, WebSocket and Long Polling connections. Authentication uses a test handler.
 Integration tests start an isolated Redis container with Testcontainers and clean
 it up afterwards. They exercise delivery between independent application hosts.
-To run only the tests that do not require Docker:
+To run both unit test suites without Docker, use these commands.
 
 ```bash
 dotnet test --project tests/PANiXiDA.Core.Presentation.SignalR.UnitTests/PANiXiDA.Core.Presentation.SignalR.UnitTests.csproj --configuration Release
+dotnet test --project tests/Generators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests.csproj --configuration Release
 ```
 
 ### Continuous integration
@@ -468,7 +483,8 @@ package source, shared build settings, README and icon.
 ## Package Contents
 
 The NuGet package includes the `net10.0` library, its `netstandard2.0` source
-generator under `analyzers/dotnet/cs`, XML documentation, README,
+generator `PANiXiDA.Core.Presentation.SignalR.SourceGenerators.dll`
+under `analyzers/dotnet/cs`, XML documentation, README,
 license metadata, icon and repository metadata. Runtime dependencies include
 Redis integration, `Asp.Versioning.Abstractions`, `PANiXiDA.Core.ApiDocumentation`,
 `PANiXiDA.Core.ResultPattern`, and `Nerdbank.MessagePack.SignalR`.
