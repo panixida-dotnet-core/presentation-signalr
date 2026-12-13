@@ -31,6 +31,18 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="../Generators/PANiXiDA.Core.Presentation.SignalR.Analyzers/PANiXiDA.Core.Presentation.SignalR.Analyzers.csproj"
+                          OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Include="../Generators/PANiXiDA.Core.Presentation.SignalR.Analyzers/bin/$(Configuration)/netstandard2.0/PANiXiDA.Core.Presentation.SignalR.Analyzers.dll"
+              Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <ProjectReference Include="../Generators/PANiXiDA.Core.Presentation.SignalR.CodeFixes/PANiXiDA.Core.Presentation.SignalR.CodeFixes.csproj"
+                          ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Include="../Generators/PANiXiDA.Core.Presentation.SignalR.CodeFixes/bin/$(Configuration)/netstandard2.0/PANiXiDA.Core.Presentation.SignalR.CodeFixes.dll"
+              Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <ProjectReference Include="../Generators/PANiXiDA.Core.Presentation.SignalR.Shared/PANiXiDA.Core.Presentation.SignalR.Shared.csproj"
+                          OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Include="../Generators/PANiXiDA.Core.Presentation.SignalR.Shared/bin/$(Configuration)/netstandard2.0/PANiXiDA.Core.Presentation.SignalR.Shared.dll"
+              Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <ProjectReference Include="../Generators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.csproj"
                           OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <None Include="../Generators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators/bin/$(Configuration)/netstandard2.0/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.dll"

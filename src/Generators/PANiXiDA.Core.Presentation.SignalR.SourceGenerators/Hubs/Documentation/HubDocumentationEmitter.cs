@@ -4,13 +4,13 @@ using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+using PANiXiDA.Core.Presentation.SignalR.Shared.Hubs;
 using PANiXiDA.Core.Presentation.SignalR.SourceGenerators.Hubs.Documentation.Schemas;
 
 namespace PANiXiDA.Core.Presentation.SignalR.SourceGenerators.Hubs.Documentation;
 
 internal static class HubDocumentationEmitter
 {
-    private const string EndpointNameAttribute = "Microsoft.AspNetCore.Routing.EndpointNameAttribute";
     private const string EndpointSummaryAttribute = "Microsoft.AspNetCore.Http.EndpointSummaryAttribute";
     private const string HubMethodNameAttribute = "Microsoft.AspNetCore.SignalR.HubMethodNameAttribute";
     private const string AuthorizeData = "Microsoft.AspNetCore.Authorization.IAuthorizeData";
@@ -31,7 +31,7 @@ internal static class HubDocumentationEmitter
             var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (method, client) in HubMethodDiscovery.Discover(hub))
             {
-                if (AttributeValue(method, EndpointNameAttribute) is { } name && string.IsNullOrWhiteSpace(name))
+                if (AttributeValue(method, HubOperationNames.EndpointNameAttribute) is { } name && string.IsNullOrWhiteSpace(name))
                 {
                     context.ReportDiagnostic(Diagnostic.Create(HubDiagnostics.InvalidOperationName, method.Locations[0], method.ToDisplayString()));
                     continue;
@@ -87,7 +87,7 @@ internal static class HubDocumentationEmitter
         }
 
         result.Append("                Documentation = new ").Append(OperationMetadata).Append('(')
-            .Append(Literal(AttributeValue(method, EndpointNameAttribute) ?? method.Name)).Append(", ")
+            .Append(Literal(AttributeValue(method, HubOperationNames.EndpointNameAttribute) ?? method.Name)).Append(", ")
             .Append(Literal(AttributeValue(method, EndpointSummaryAttribute) ?? Summary(method))).AppendLine(") },");
     }
 

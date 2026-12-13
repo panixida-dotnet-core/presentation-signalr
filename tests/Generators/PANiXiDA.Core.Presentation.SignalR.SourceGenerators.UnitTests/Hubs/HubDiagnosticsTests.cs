@@ -4,10 +4,10 @@ namespace PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests.Hubs;
 
 public sealed class HubDiagnosticsTests
 {
-    private const string UnsupportedTypeId = "PANSIGNALRSG001";
-    private const string NotAHubId = "PANSIGNALRSG002";
-    private const string UnsupportedMethodId = "PANSIGNALRSG003";
-    private const string InvalidOperationNameId = "PANSIGNALRSG004";
+    private const string UnsupportedTypeId = "PSIGNALR101";
+    private const string NotAHubId = "PSIGNALR102";
+    private const string UnsupportedMethodId = "PSIGNALR103";
+    private const string InvalidOperationNameId = "PSIGNALR104";
 
     [Theory(DisplayName = "Generator diagnoses inaccessible, generic and non-hub mapping types")]
     [InlineData("public class Container { private class Hidden : Base { } }", UnsupportedTypeId)]

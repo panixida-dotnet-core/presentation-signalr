@@ -56,7 +56,7 @@ internal static class GeneratorTestCompilation
         foreach (var diagnostic in diagnostics)
         {
             diagnostic.Severity.ShouldBe(DiagnosticSeverity.Error);
-            diagnostic.Descriptor.Category.ShouldBe("HubRegistration");
+            diagnostic.Descriptor.Category.ShouldBe("PSignalR");
             diagnostic.Descriptor.IsEnabledByDefault.ShouldBeTrue();
         }
 

@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="../PANiXiDA.Core.Presentation.SignalR.Shared/PANiXiDA.Core.Presentation.SignalR.Shared.csproj" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     </ItemGroup>
 </Project>

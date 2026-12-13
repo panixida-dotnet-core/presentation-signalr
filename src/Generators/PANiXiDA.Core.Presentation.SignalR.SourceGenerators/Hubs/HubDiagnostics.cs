@@ -1,44 +1,40 @@
 using Microsoft.CodeAnalysis;
 
+using PANiXiDA.Core.Presentation.SignalR.Shared.Hubs;
+
 namespace PANiXiDA.Core.Presentation.SignalR.SourceGenerators.Hubs;
 
 internal static class HubDiagnostics
 {
-    private const string UnsupportedTypeId = "PANSIGNALRSG001";
-    private const string NotAHubId = "PANSIGNALRSG002";
-    private const string UnsupportedMethodId = "PANSIGNALRSG003";
-    private const string InvalidOperationNameId = "PANSIGNALRSG004";
-    private const string Category = "HubRegistration";
-
     internal static readonly DiagnosticDescriptor UnsupportedType = new(
-        UnsupportedTypeId,
+        HubDiagnosticIds.UnsupportedType,
         "Hub registration requires accessible closed types",
         "Hub '{0}' must be a non-generic type accessible from generated code; private, protected and file-local types are not supported",
-        Category,
+        HubDiagnosticIds.Category,
         DiagnosticSeverity.Error,
         true);
 
     internal static readonly DiagnosticDescriptor NotAHub = new(
-        NotAHubId,
+        HubDiagnosticIds.NotAHub,
         "Hub registration requires a SignalR hub",
         "Type '{0}' implements IHubEndpoint but does not derive from Microsoft.AspNetCore.SignalR.Hub",
-        Category,
+        HubDiagnosticIds.Category,
         DiagnosticSeverity.Error,
         true);
 
     internal static readonly DiagnosticDescriptor UnsupportedMethod = new(
-        UnsupportedMethodId,
+        HubDiagnosticIds.UnsupportedMethod,
         "Documented hub methods must have unique targets and closed payload types",
         "Hub method '{0}' has a duplicate target, generic parameters or unsupported payload types",
-        Category,
+        HubDiagnosticIds.Category,
         DiagnosticSeverity.Error,
         true);
 
     internal static readonly DiagnosticDescriptor InvalidOperationName = new(
-        InvalidOperationNameId,
+        HubDiagnosticIds.InvalidOperationName,
         "Operation display names must not be empty",
         "Hub method '{0}' declares an empty EndpointName",
-        Category,
+        HubDiagnosticIds.Category,
         DiagnosticSeverity.Error,
         true);
 }

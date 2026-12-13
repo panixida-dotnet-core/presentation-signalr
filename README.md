@@ -136,8 +136,8 @@ still creates hub instances through the host's DI container when needed.
 maps hubs in ordinal type-name order within each assembly. Repeated assembly
 arguments are ignored. Abstract and unmarked types are skipped. Accessible
 internal and nested hubs are supported. Open generic, private, protected and
-file-local hub types are rejected with `PANSIGNALRSG001`; mapping contracts on
-non-hub types produce `PANSIGNALRSG002`.
+file-local hub types are rejected with `PSIGNALR101`. Mapping contracts on
+non-hub types produce `PSIGNALR102`.
 
 An assembly without generated registration fails at startup with instructions
 to enable the package's analyzers and rebuild. Assemblies with an empty generated
@@ -384,6 +384,10 @@ public sealed record SearchState(Guid SearchId);
 
 Operation names and summaries are resolved independently, in this order: Map builder overrides, `Operations`, standard `EndpointName`/`EndpointSummary` attributes, XML summary and CLR method name. `Operations` defaults to empty. Null summaries inherit lower-priority descriptions; an empty string clears them. Entries use CLR method names through `nameof`, even when `HubMethodName` changes the wire target. Display names never change client calls or stable document IDs.
 
+An empty `EndpointName` can be removed to use the CLR method name. When a
+mapping override only supplies a summary, omit `name` or pass `null` to keep
+the existing display name. A blank string is invalid.
+
 Messages and replies use the resolved operation name for display titles: `GetState request`, `GetState response`, `Watch stream`, `Upload / updates stream`, or `Changed notification`. Typed callbacks returning a value use request/response titles. Technical message names, component keys, references, and payload schemas stay unchanged.
 
 Each mapped hub path has one channel shared by invocations, callbacks, streams, and replies. Replies stay under their operation's `Replies` section. Multiple hubs with the same `Name`, `Summary`, and `ApiVersion` share a document; different paths remain separate channels and different modules or versions remain separate documents.
@@ -426,17 +430,24 @@ Versions describe documents; routes and transport negotiation remain application
 
 ## Project Structure
 
-Projects that reference the generator directly should use
-`PANiXiDA.Core.Presentation.SignalR.SourceGenerators` as an analyzer.
+The package supplies a source generator, a diagnostic analyzer and code fixes
+for supported Roslyn editors. Fix All works within a document, project or
+solution. The Roslyn components share contract checks and diagnostic IDs
+through `Shared` and run outside the application.
 
 ```text
 .
 ├── src/
 │   ├── Generators/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Shared/
 │   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators/
 │   └── PANiXiDA.Core.Presentation.SignalR/
 ├── tests/
 │   ├── Generators/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests/
 │   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/
 │   ├── PANiXiDA.Core.Presentation.SignalR.IntegrationTests/
 │   └── PANiXiDA.Core.Presentation.SignalR.UnitTests/
@@ -464,10 +475,12 @@ Hosting tests start Kestrel on `127.0.0.1` with an OS-assigned port and use real
 HTTP, WebSocket and Long Polling connections. Authentication uses a test handler.
 Integration tests start an isolated Redis container with Testcontainers and clean
 it up afterwards. They exercise delivery between independent application hosts.
-To run both unit test suites without Docker, use these commands.
+To run the unit test suites without Docker, use these commands.
 
 ```bash
 dotnet test --project tests/PANiXiDA.Core.Presentation.SignalR.UnitTests/PANiXiDA.Core.Presentation.SignalR.UnitTests.csproj --configuration Release
+dotnet test --project tests/Generators/PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests/PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests.csproj --configuration Release
+dotnet test --project tests/Generators/PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests/PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests.csproj --configuration Release
 dotnet test --project tests/Generators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests.csproj --configuration Release
 ```
 
@@ -480,10 +493,9 @@ package source, shared build settings, README and icon.
 
 ## Package Contents
 
-The NuGet package includes the `net10.0` library, its `netstandard2.0` source
-generator `PANiXiDA.Core.Presentation.SignalR.SourceGenerators.dll`
-under `analyzers/dotnet/cs`, XML documentation, README,
-license metadata, icon and repository metadata. Runtime dependencies include
+The NuGet package includes the `net10.0` library, XML documentation, README,
+license metadata, icon and repository metadata. The `netstandard2.0` Roslyn
+assemblies ship under `analyzers/dotnet/cs`. Runtime dependencies include
 Redis integration, `Asp.Versioning.Abstractions`, `PANiXiDA.Core.ApiDocumentation`,
 `PANiXiDA.Core.ResultPattern`, and `Nerdbank.MessagePack.SignalR`.
 PolyType supplies the MessagePack type shape generator.
