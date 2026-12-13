@@ -17,7 +17,7 @@ public sealed class HubRegistrationGenerator : IIncrementalGenerator
     private const string RegistryName = "PANiXiDA.Core.Presentation.SignalR.Hubs.HubRegistry";
     private const string BuilderName = "PANiXiDA.Core.Presentation.SignalR.Hubs.HubMapBuilder";
     private const string SourceHint = "HubRegistrations.g.cs";
-    private const string LegacyGeneratedCodeTool = "PANiXiDA.Core.Presentation.SignalR.Generators";
+    private const string GeneratedCodeTool = "PANiXiDA.Core.Presentation.SignalR.SourceGenerators";
     private const string GeneratedCodeVersion = "1.0";
 
     /// <summary>Registers semantic discovery of concrete hub mapping contracts.</summary>
@@ -137,7 +137,7 @@ public sealed class HubRegistrationGenerator : IIncrementalGenerator
             #nullable enable
             #pragma warning disable CA2255
 
-            [global::System.CodeDom.Compiler.GeneratedCode("{{LegacyGeneratedCodeTool}}", "{{GeneratedCodeVersion}}")]
+            [global::System.CodeDom.Compiler.GeneratedCode("{{GeneratedCodeTool}}", "{{GeneratedCodeVersion}}")]
             file static class GeneratedHubRegistrations
             {
                 [global::System.Runtime.CompilerServices.ModuleInitializer]

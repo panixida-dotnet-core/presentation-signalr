@@ -426,10 +426,8 @@ Versions describe documents; routes and transport negotiation remain application
 
 ## Project Structure
 
-The NuGet reference stays the same. Projects that reference the generator
-directly should use `PANiXiDA.Core.Presentation.SignalR.SourceGenerators`
-as an analyzer. The generator keeps the existing `GeneratedCode` tool name
-so tooling can still identify generated hub registrations.
+Projects that reference the generator directly should use
+`PANiXiDA.Core.Presentation.SignalR.SourceGenerators` as an analyzer.
 
 ```text
 .

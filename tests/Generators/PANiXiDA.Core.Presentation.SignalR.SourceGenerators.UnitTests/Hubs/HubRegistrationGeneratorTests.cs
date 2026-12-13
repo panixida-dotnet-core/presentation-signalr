@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 
 using PANiXiDA.Core.Presentation.SignalR.DependencyInjection;
 using PANiXiDA.Core.Presentation.SignalR.Hubs;
+using PANiXiDA.Core.Presentation.SignalR.SourceGenerators.Hubs;
 
 using static PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests.Hubs.GeneratorTestCompilation;
 
@@ -32,8 +33,10 @@ public sealed class HubRegistrationGeneratorTests
         var (result, _) = Compile("public class Unrelated { }");
 
         var generated = result.GeneratedTrees.Single().ToString();
+        var generatorName = typeof(HubRegistrationGenerator).Assembly.GetName().Name;
+
         result.Results.Single().GeneratedSources.Single().HintName.ShouldBe("HubRegistrations.g.cs");
-        generated.ShouldContain("GeneratedCode(\"PANiXiDA.Core.Presentation.SignalR.Generators\", \"1.0\")");
+        generated.ShouldContain($"GeneratedCode(\"{generatorName}\", \"1.0\")", Case.Sensitive);
         generated.ShouldContain("ModuleInitializer");
         generated.ShouldContain("HubRegistry.RegisterAssembly");
         generated.ShouldNotContain(".MapHub<");
