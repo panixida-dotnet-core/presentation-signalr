@@ -42,6 +42,9 @@ Application or Mediator packages. Result mapping uses `PANiXiDA.Core.ResultPatte
 dotnet add package PANiXiDA.Core.Presentation.SignalR
 ```
 
+Keep analyzer assets enabled for source generation and diagnostics. Supported
+IDEs offer code fixes with Fix All for a document, project or solution.
+
 ### Minimal setup
 
 ```csharp
@@ -126,18 +129,16 @@ slashes. Trailing slashes are removed from mapped routes.
 
 ### Assembly discovery
 
-Reference this package directly in every project declaring mapped hubs, with
-analyzer assets enabled. The included incremental source generator emits direct
-calls to each hub's static `IHubEndpoint.Map` contract and registers them through
-a module initializer. Hub constructors are not invoked during discovery; SignalR
-still creates hub instances through the host's DI container when needed.
+Reference this package directly in every project that declares mapped hubs.
+The incremental source generator emits direct calls to each hub's static
+`IHubEndpoint.Map` method and registers them through a module initializer.
+Discovery runs without constructing hubs. SignalR creates hub instances
+through the host's DI container when needed.
 
 `UseSignalR(params Assembly[] assemblies)` preserves assembly argument order and
 maps hubs in ordinal type-name order within each assembly. Repeated assembly
-arguments are ignored. Abstract and unmarked types are skipped. Accessible
-internal and nested hubs are supported. Open generic, private, protected and
-file-local hub types are rejected with `PANSIGNALRSG001`; mapping contracts on
-non-hub types produce `PANSIGNALRSG002`.
+arguments are ignored. Discovery covers concrete `IHubEndpoint` implementations,
+including accessible internal and nested hubs.
 
 An assembly without generated registration fails at startup with instructions
 to enable the package's analyzers and rebuild. Assemblies with an empty generated
@@ -394,7 +395,7 @@ Operation keys use short names derived from the SignalR targets, such as `state-
 
 Typed callbacks use `client.MethodName` keys in `Operations` and `WithClientOperation(nameof(IClient.MethodName), name: ..., summary: ...)` in Map. Unknown method/callback names fail explicitly. Dictionaries are snapshotted per hub; builder overrides belong to the mapped path.
 
-The generator discovers inherited methods, async results, typed callbacks and both streaming directions without runtime reflection discovery. Hub lifecycle methods are excluded. Typed client callbacks named `Dispose` remain documented. DI parameters, streaming cancellation tokens and trailing callback cancellation tokens are excluded. Unsupported method signatures or duplicate targets produce a build diagnostic.
+The generator discovers inherited methods, async results, typed callbacks and both streaming directions without runtime reflection discovery. Hub lifecycle methods are excluded. Typed client callbacks named `Dispose` remain documented. DI parameters, streaming cancellation tokens and trailing callback cancellation tokens are excluded.
 
 Custom awaitables supported by the SignalR dispatcher, such as the return value of `ConfigureAwait`, are documented using their awaited result. Use `Task` or `ValueTask` for Native AOT hub methods.
 
@@ -424,20 +425,6 @@ AsyncAPI derives Bearer from the hub endpoint's effective ASP.NET Core authoriza
 
 Versions describe documents; routes and transport negotiation remain application-owned. ASP.NET Core restrictions for `Hub<TClient>` and value-type upload streams remain.
 
-## Project Structure
-
-```text
-src/
-  PANiXiDA.Core.Presentation.SignalR.Generators/
-  PANiXiDA.Core.Presentation.SignalR/
-    Configurations/
-    DependencyInjection/
-    Hubs/
-tests/
-  PANiXiDA.Core.Presentation.SignalR.UnitTests/
-  PANiXiDA.Core.Presentation.SignalR.IntegrationTests/
-```
-
 ## Development
 
 ```bash
@@ -452,10 +439,13 @@ Hosting tests start Kestrel on `127.0.0.1` with an OS-assigned port and use real
 HTTP, WebSocket and Long Polling connections. Authentication uses a test handler.
 Integration tests start an isolated Redis container with Testcontainers and clean
 it up afterwards. They exercise delivery between independent application hosts.
-To run only the tests that do not require Docker:
+To run the unit test suites without Docker, use these commands.
 
 ```bash
 dotnet test --project tests/PANiXiDA.Core.Presentation.SignalR.UnitTests/PANiXiDA.Core.Presentation.SignalR.UnitTests.csproj --configuration Release
+dotnet test --project tests/Generators/PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests/PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests.csproj --configuration Release
+dotnet test --project tests/Generators/PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests/PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests.csproj --configuration Release
+dotnet test --project tests/Generators/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests.csproj --configuration Release
 ```
 
 ### Continuous integration
@@ -467,14 +457,45 @@ package source, shared build settings, README and icon.
 
 ## Package Contents
 
-The NuGet package includes the `net10.0` library, its `netstandard2.0` source
-generator under `analyzers/dotnet/cs`, XML documentation, README,
-license metadata, icon and repository metadata. Runtime dependencies include
-Redis integration, `Asp.Versioning.Abstractions`, `PANiXiDA.Core.ApiDocumentation`,
-`PANiXiDA.Core.ResultPattern`, and `Nerdbank.MessagePack.SignalR`.
+The NuGet package includes the `net10.0` library, XML documentation, README,
+license metadata, icon and repository metadata. The Roslyn source generator,
+analyzer, IDE code fixes and their shared library target `netstandard2.0` and
+ship under `analyzers/dotnet/cs`.
+
+Runtime dependencies include Redis integration, `Asp.Versioning.Abstractions`,
+`PANiXiDA.Core.ApiDocumentation`, `PANiXiDA.Core.ResultPattern` and
+`Nerdbank.MessagePack.SignalR`.
 PolyType supplies the MessagePack type shape generator.
 Microsoft's SignalR Client, MessagePack protocol, and Testcontainers are test-only.
 A symbols package is produced by the repository's packaging settings.
+
+## Project Structure
+
+```text
+.
+├── src/
+│   ├── Generators/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Shared/
+│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators/
+│   └── PANiXiDA.Core.Presentation.SignalR/
+├── tests/
+│   ├── Generators/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.Analyzers.UnitTests/
+│   │   ├── PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests/
+│   │   └── PANiXiDA.Core.Presentation.SignalR.SourceGenerators.UnitTests/
+│   ├── PANiXiDA.Core.Presentation.SignalR.IntegrationTests/
+│   └── PANiXiDA.Core.Presentation.SignalR.UnitTests/
+├── Directory.Build.props
+├── Directory.Build.targets
+├── Directory.Packages.props
+├── global.json
+├── version.json
+├── icon.png
+├── LICENSE
+└── README.md
+```
 
 ## License
 
