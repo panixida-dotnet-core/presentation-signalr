@@ -346,7 +346,7 @@ and [configuration source generator documentation](https://learn.microsoft.com/d
 
 ## AsyncAPI documentation
 
-Implement `IDocumentedHubEndpoint` instead of applying attributes to the hub:
+In `Game.Host`, implement `IDocumentedHubEndpoint` to describe the hub and its operations.
 
 ```csharp
 using Asp.Versioning;
