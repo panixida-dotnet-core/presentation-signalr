@@ -32,13 +32,13 @@ public sealed class HubOperationNameCodeFixProvider : CodeFixProvider
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var token = context.CancellationToken;
-        var root = await context.Document.GetSyntaxRootAsync(token).ConfigureAwait(false);
         var model = await context.Document.GetSemanticModelAsync(token).ConfigureAwait(false);
-        if (root is null || model is null)
+        if (model is null)
         {
             return;
         }
 
+        var root = await model.SyntaxTree.GetRootAsync(token).ConfigureAwait(false);
         var node = root.FindNode(context.Span, getInnermostNodeForTie: true);
         var id = context.Diagnostics[0].Id;
         var updated = id switch
@@ -66,7 +66,7 @@ public sealed class HubOperationNameCodeFixProvider : CodeFixProvider
         }
 
         if (HubOperationNames.FindBlankOverride(invocation)?.Value.Syntax != literal ||
-            !invocation.Arguments.Any(argument => argument.Parameter?.Name == SummaryParameter &&
+            !HubOperationNames.ArgumentsFor(invocation, SummaryParameter).Any(argument =>
                 argument.Value.ConstantValue is { HasValue: true, Value: string }))
         {
             return null;
@@ -83,27 +83,46 @@ public sealed class HubOperationNameCodeFixProvider : CodeFixProvider
 
     private static Document? RemoveEmptyAttribute(Document document, SyntaxNode root, SemanticModel model, SyntaxNode node, CancellationToken token)
     {
-        if (node is not MethodDeclarationSyntax method || model.GetDeclaredSymbol(method, token) is not { } symbol)
+        if (node is not MethodDeclarationSyntax method)
         {
             return null;
         }
 
-        var attribute = symbol.GetAttributes().FirstOrDefault(item =>
-            item.AttributeClass?.ContainingAssembly.Name == RoutingAssembly &&
-            item.AttributeClass.ToDisplayString() == HubOperationNames.EndpointNameAttribute);
-        if (attribute?.ConstructorArguments.FirstOrDefault().Value is not string name || !string.IsNullOrWhiteSpace(name) ||
-            attribute.ApplicationSyntaxReference?.GetSyntax(token) is not AttributeSyntax { Parent: AttributeListSyntax list } syntax ||
-            list.Parent != method)
+        foreach (var list in method.AttributeLists)
         {
-            return null;
+            if (list.Target is { } target && !target.Identifier.IsKind(SyntaxKind.MethodKeyword) ||
+                list.ContainsDiagnostics || list.DescendantTrivia(list.Span).Any(trivia =>
+                    !trivia.IsKind(SyntaxKind.WhitespaceTrivia) && !trivia.IsKind(SyntaxKind.EndOfLineTrivia)))
+            {
+                continue;
+            }
+
+            var attribute = list.Attributes.FirstOrDefault(item => IsBlankEndpointName(item, model, token));
+            if (attribute is not null)
+            {
+                return RemoveAttribute(document, root, list, attribute, token);
+            }
         }
 
-        if (list.ContainsDiagnostics ||
-            list.DescendantTrivia(list.Span).Any(trivia => !trivia.IsKind(SyntaxKind.WhitespaceTrivia) && !trivia.IsKind(SyntaxKind.EndOfLineTrivia)))
+        return null;
+    }
+
+    private static bool IsBlankEndpointName(AttributeSyntax attribute, SemanticModel model, CancellationToken token)
+    {
+        if (attribute.ArgumentList is not { Arguments.Count: 1 } arguments ||
+            model.GetSymbolInfo(attribute, token).Symbol is not IMethodSymbol constructor ||
+            constructor.ContainingAssembly.Name != RoutingAssembly ||
+            constructor.ContainingType.ToDisplayString() != HubOperationNames.EndpointNameAttribute)
         {
-            return null;
+            return false;
         }
 
+        var value = model.GetConstantValue(arguments.Arguments[0].Expression, token);
+        return value is { HasValue: true, Value: string name } && string.IsNullOrWhiteSpace(name);
+    }
+
+    private static Document RemoveAttribute(Document document, SyntaxNode root, AttributeListSyntax list, AttributeSyntax syntax, CancellationToken token)
+    {
         if (list.Attributes.Count == 1)
         {
             var text = root.SyntaxTree.GetText(token);
@@ -115,6 +134,6 @@ public sealed class HubOperationNameCodeFixProvider : CodeFixProvider
         }
 
         var updated = root.RemoveNode(list.Attributes.Count == 1 ? list : syntax, SyntaxRemoveOptions.KeepExteriorTrivia);
-        return updated is null ? null : document.WithSyntaxRoot(updated);
+        return document.WithSyntaxRoot(updated!);
     }
 }

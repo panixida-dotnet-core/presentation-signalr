@@ -5,7 +5,7 @@ using static PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests.Hubs.HubFixW
 
 namespace PANiXiDA.Core.Presentation.SignalR.CodeFixes.UnitTests.Hubs;
 
-public sealed class HubOperationNameCodeFixProviderTests
+public sealed partial class HubOperationNameCodeFixProviderTests
 {
     private const string BlankName = "PSIGNALR001";
     private const string EmptyAttribute = "PSIGNALR104";

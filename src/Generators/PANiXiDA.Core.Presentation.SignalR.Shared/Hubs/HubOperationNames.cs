@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace PANiXiDA.Core.Presentation.SignalR.Shared.Hubs;
@@ -20,7 +21,13 @@ internal static class HubOperationNames
             return null;
         }
 
-        return invocation.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == NameParameter &&
+        return ArgumentsFor(invocation, NameParameter).FirstOrDefault(argument =>
             argument.Value.ConstantValue is { HasValue: true, Value: string name } && string.IsNullOrWhiteSpace(name));
+    }
+
+    internal static IEnumerable<IArgumentOperation> ArgumentsFor(IInvocationOperation invocation, string parameterName)
+    {
+        var parameter = invocation.TargetMethod.Parameters.FirstOrDefault(item => item.Name == parameterName);
+        return invocation.Arguments.Where(argument => SymbolEqualityComparer.Default.Equals(argument.Parameter, parameter));
     }
 }
