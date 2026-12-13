@@ -100,6 +100,16 @@ public sealed class StreamingLayoutTests
         diagnostic.GetMessage().ShouldContain("Payload");
     }
 
+    [Fact(DisplayName = "A reply declared alongside the hub and its client belongs under the request")]
+    public async Task Analyze_ShouldIdentifyTheMisplacedReply()
+    {
+        var diagnostic = (await AnalyzeAsync(
+            (HubPath, $"namespace {StreamNamespace}; {TypedHub} {Client} public sealed record SearchState(int Id);"))).ShouldHaveSingleItem();
+
+        diagnostic.GetMessage().ShouldContain("SearchState");
+        diagnostic.GetMessage().ShouldContain("Requests/<Operation>");
+    }
+
     [Fact(DisplayName = "Each hub excludes only itself and its own client in a shared stream")]
     public async Task Analyze_ShouldCheckOtherHubTypes()
     {

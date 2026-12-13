@@ -7,8 +7,8 @@ internal sealed class StreamingLayout(SymbolAnalysisContext context, StreamingSo
 {
     private const string Features = "Features";
     private const string Streaming = "Streaming";
-    private const string Requests = "Requests/";
-    private const string Notifications = "Notifications/";
+    private static readonly string Requests = "Requests" + StreamingSource.Separator;
+    private static readonly string Notifications = "Notifications" + StreamingSource.Separator;
     private const int StreamDepth = 4;
     private const string HubLayout = "must reside in Features/<Feature>/Streaming/<Stream> under the assembly namespace.";
     private const string ClientContract = "must use a client interface from the same assembly.";
@@ -28,7 +28,7 @@ internal sealed class StreamingLayout(SymbolAnalysisContext context, StreamingSo
             return;
         }
 
-        var folder = string.Join("/", segments);
+        var folder = string.Join(StreamingSource.Separator.ToString(), segments);
         source.Check(context, hub, folder);
         if (client is not null)
         {
@@ -68,7 +68,7 @@ internal sealed class StreamingLayout(SymbolAnalysisContext context, StreamingSo
 
             if (relative.StartsWith(Requests, StringComparison.Ordinal) || relative.StartsWith(Notifications, StringComparison.Ordinal))
             {
-                source.Check(context, type, folder + "/" + relative);
+                source.Check(context, type, folder + StreamingSource.Separator + relative);
             }
             else
             {
@@ -78,7 +78,7 @@ internal sealed class StreamingLayout(SymbolAnalysisContext context, StreamingSo
 
         foreach (var child in current.GetNamespaceMembers())
         {
-            var path = relative.Length == 0 ? child.Name : relative + "/" + child.Name;
+            var path = relative.Length == 0 ? child.Name : relative + StreamingSource.Separator + child.Name;
             CheckOperations(child, hub, client, folder, path);
         }
     }

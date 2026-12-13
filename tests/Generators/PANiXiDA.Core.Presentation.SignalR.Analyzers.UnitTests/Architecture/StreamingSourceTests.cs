@@ -29,7 +29,12 @@ public sealed class StreamingSourceTests
     public async Task Analyze_ShouldMatchPhysicalFoldersIgnoringCase()
     {
         var diagnostics = await CompileAsync(
-            [(@"C:\PLAY\features\Matches\Streaming\state\StateHub.cs", Source)], project: "c:/Play/");
+        [
+            (@"C:\PLAY\features\Matches\Streaming\state\StateHub.cs", Source),
+            (@"C:\PLAY\Features\Matches\Streaming\State\Requests\Watch\Input.cs", $"{Request} record Input;"),
+            (@"C:\PLAY\Features\Matches\Streaming\State\Notifications\Changed\Details\Update.cs",
+                $"namespace {StreamNamespace}.Notifications.Changed.Details; record Update;")
+        ], project: "c:/Play/");
 
         diagnostics.ShouldBeEmpty();
     }
