@@ -9,6 +9,8 @@ internal static class JsonPropertyContract
     private const string CodeAnalysis = "System.Diagnostics.CodeAnalysis.";
     private const string AllowNull = CodeAnalysis + "AllowNullAttribute";
     private const string DisallowNull = CodeAnalysis + "DisallowNullAttribute";
+    private const string JsonConverterAttribute = JsonSerialization + "JsonConverterAttribute";
+    private const string JsonStringEnumConverter = JsonSerialization + "JsonStringEnumConverter";
     private const string JsonConstructorAttribute = JsonSerialization + "JsonConstructorAttribute";
     private const string JsonRequiredAttribute = JsonSerialization + "JsonRequiredAttribute";
     private const string JsonIncludeAttribute = JsonSerialization + "JsonIncludeAttribute";
@@ -28,7 +30,7 @@ internal static class JsonPropertyContract
 
     private static readonly HashSet<string> CustomContractAttributes = new(StringComparer.Ordinal)
     {
-        JsonSerialization + "JsonConverterAttribute",
+        JsonConverterAttribute,
         JsonSerialization + "JsonPolymorphicAttribute",
         JsonSerialization + "JsonDerivedTypeAttribute",
         JsonSerialization + "JsonExtensionDataAttribute",
@@ -155,6 +157,42 @@ internal static class JsonPropertyContract
         }
 
         return constructor;
+    }
+
+    internal static string? GetStringEnumConverter(ITypeSymbol type)
+    {
+        if (GetAttribute(type, JsonConverterAttribute)?.ConstructorArguments.FirstOrDefault().Value is not INamedTypeSymbol converter)
+        {
+            return null;
+        }
+
+        if (converter.ToDisplayString() == JsonStringEnumConverter)
+        {
+            return HubSourceSyntax.GlobalPrefix + JsonStringEnumConverter + "<" + HubMethodPayload.TypeName(type) + ">";
+        }
+
+        if (converter.DeclaredAccessibility != Accessibility.Public || converter.ContainingType is not null ||
+            converter.IsAbstract || !converter.InstanceConstructors.Any(constructor =>
+                constructor.DeclaredAccessibility == Accessibility.Public && constructor.Parameters.Length == 0))
+        {
+            return null;
+        }
+
+        for (var current = converter; current is not null; current = current.BaseType)
+        {
+            if (current.GetMembers().Any(member => member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true }))
+            {
+                return null;
+            }
+
+            if (current.OriginalDefinition.ToDisplayString() == JsonStringEnumConverter + "<TEnum>" &&
+                SymbolEqualityComparer.Default.Equals(current.TypeArguments[0], type))
+            {
+                return HubMethodPayload.TypeName(converter);
+            }
+        }
+
+        return null;
     }
 
     internal static bool HasCustomContract(ISymbol symbol)

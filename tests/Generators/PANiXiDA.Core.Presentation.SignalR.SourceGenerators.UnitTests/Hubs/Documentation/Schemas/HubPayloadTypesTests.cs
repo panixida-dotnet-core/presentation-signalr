@@ -102,10 +102,10 @@ public sealed class HubPayloadTypesTests
         }
     }
 
-    [Theory(DisplayName = "Types declaring a JSON converter require an explicit documentation context")]
+    [Theory(DisplayName = "String enum arguments and results use their JSON names with or without a registered context")]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UsesExplicitContextForConverterAttribute(bool registerContext)
+    public async Task DescribesStringEnums(bool registerContext)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSignalR(builder.Configuration);
@@ -117,16 +117,19 @@ public sealed class HubPayloadTypesTests
         await using var app = builder.Build();
         app.UseSignalR(hubs => ConverterSchemaHub.Map(hubs));
 
-        if (registerContext)
-        {
-            var schema = GenerateResultSchema(app, "converter");
-            schema["enum"]!.AsArray().Select(item => item!.GetValue<string>()).ShouldBe(["Ready"]);
-        }
-        else
-        {
-            var error = Should.Throw<InvalidOperationException>(() => GenerateResultSchema(app, "converter"));
-            error.Message.ShouldContain(nameof(ConverterSchemaState));
-        }
+        var document = GenerateDocument(app, "converter");
+
+        var messages = document["components"]!["messages"]!.AsObject();
+        var invocation = messages.Single(message => message.Value!["name"]!.GetValue<string>() == "read").Value!;
+        var arguments = invocation["payload"]!["schema"]!["properties"]!["arguments"]!;
+        var input = arguments["$defs"]!.AsObject().Single().Value!;
+        input["properties"]!["state"]!["enum"]!.AsArray().Select(item => item?.GetValue<string>())
+            .ShouldBe(["waiting", "Ready", null]);
+        input["properties"]!["modes"]!["items"]!["enum"]!.AsArray().Select(item => item!.GetValue<string>())
+            .ShouldBe(["casual-duel", "ranked-duel"]);
+        GetResultSchema(document)["enum"]!.AsArray().Select(item => item!.GetValue<string>())
+            .ShouldBe(["waiting", "Ready"]);
+        document["components"]!["schemas"].ShouldBeNull();
     }
 }
 
@@ -157,10 +160,10 @@ public sealed class ConverterSchemaHub : Hub, IDocumentedHubEndpoint
 
     public static HubEndpointConventionBuilder Map(HubMapBuilder hubs) => hubs.MapHub<ConverterSchemaHub>("/converter");
 
-    public ConverterSchemaState Read()
+    public ConverterSchemaState Read(ConverterSchemaRequest request)
     {
         Context.ConnectionAborted.ThrowIfCancellationRequested();
-        return ConverterSchemaState.Ready;
+        return request.State ?? ConverterSchemaState.Ready;
     }
 }
 
@@ -190,10 +193,24 @@ public enum GeneratedSchemaState
 [JsonConverter(typeof(JsonStringEnumConverter<ConverterSchemaState>))]
 public enum ConverterSchemaState
 {
+    [JsonStringEnumMemberName("waiting")]
+    Pending,
     Ready
 }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
+public sealed record ConverterSchemaRequest(ConverterSchemaState? State, ConverterSchemaMode[] Modes);
+
+[JsonConverter(typeof(ModeConverter<ConverterSchemaMode>))]
+public enum ConverterSchemaMode
+{
+    CasualDuel,
+    RankedDuel
+}
+
+public sealed class ModeConverter<T>() : JsonStringEnumConverter<T>(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false)
+    where T : struct, Enum;
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, Converters = [typeof(JsonStringEnumConverter<GeneratedSchemaState>)])]
 [JsonSerializable(typeof(GeneratedSchemaPayload))]
-[JsonSerializable(typeof(ConverterSchemaState))]
+[JsonSerializable(typeof(ConverterSchemaRequest))]
 internal sealed partial class GeneratedSchemaJsonContext : JsonSerializerContext;

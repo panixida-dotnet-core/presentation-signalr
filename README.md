@@ -347,7 +347,6 @@ and [configuration source generator documentation](https://learn.microsoft.com/d
 ## AsyncAPI documentation
 
 In `Game.Host`, implement `IDocumentedHubEndpoint` to describe the hub and its operations.
-Each document includes domain enumerations from its mapped hub assemblies as string schemas in `components.schemas`. The `x-ms-enum` extension preserves IDs and optional display names.
 
 ```csharp
 using Asp.Versioning;
@@ -411,6 +410,8 @@ app.UseApiDocumentation();
 ```
 
 The host uses the SignalR and `PANiXiDA.Core.Presentation.Scalar.DependencyInjection` namespaces. Generated schemas cover arguments, results, stream items and typed callbacks with scalar values, nullable types, arrays, common generic collections, string-keyed dictionaries and DTOs with public properties. Property names follow the SignalR JSON naming policy.
+
+Enums are documented where they appear in hub payloads. By default they are integers. Enums annotated with `JsonStringEnumConverter` or `JsonStringEnumConverter<TEnum>` use their JSON names, including overrides from `JsonStringEnumMemberName`. Public top-level converters derived from `JsonStringEnumConverter<TEnum>` with a public parameterless constructor are supported.
 
 Single serialized arguments use `items` with a named local `$defs` schema, so Scalar shows the argument type and expandable DTO fields. Multiple arguments retain positional `prefixItems` schemas. Both forms preserve the exact argument count and JSON serialization contract.
 

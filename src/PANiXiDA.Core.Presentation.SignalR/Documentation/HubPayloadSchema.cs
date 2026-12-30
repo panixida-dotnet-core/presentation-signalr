@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
@@ -27,6 +28,19 @@ public sealed class HubPayloadSchema
 
         _create = create;
         _types = [.. types];
+    }
+
+    /// <summary>Exports a string enum schema using the converter declared on the enum.</summary>
+    /// <typeparam name="TEnum">The underlying enum type.</typeparam>
+    /// <param name="converter">The enum's JSON converter.</param>
+    /// <param name="nullable">Whether the payload accepts null.</param>
+    /// <returns>The JSON Schema for the serialized enum.</returns>
+    public static JsonNode StringEnum<TEnum>(JsonStringEnumConverter<TEnum> converter, bool nullable)
+        where TEnum : struct, Enum
+    {
+        ArgumentNullException.ThrowIfNull(converter);
+        var options = new JsonSerializerOptions { TypeInfoResolver = new StringEnumResolver<TEnum>(converter) };
+        return options.GetTypeInfo(nullable ? typeof(TEnum?) : typeof(TEnum)).GetJsonSchemaAsNode();
     }
 
     internal JsonNode? Create(JsonSerializerOptions options)
