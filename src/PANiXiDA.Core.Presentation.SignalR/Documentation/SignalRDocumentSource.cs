@@ -18,13 +18,14 @@ using Microsoft.Extensions.Options;
 
 using PANiXiDA.Core.ApiDocumentation;
 using PANiXiDA.Core.ApiDocumentation.AsyncApi;
+using PANiXiDA.Core.ApiDocumentation.Enumerations;
 using PANiXiDA.Core.Presentation.SignalR.Hubs;
 
 namespace PANiXiDA.Core.Presentation.SignalR.Documentation;
 
 internal sealed partial class SignalRDocumentSource(
     MappedHubDocumentation mappings, ApiSchemaRegistry schemas, IServiceProvider services,
-    IOptions<SignalRDocumentationOptions> documentationOptions) : IAsyncApiDocumentSource
+    IOptions<SignalRDocumentationOptions> documentationOptions, ApiEnumerationCatalog enumerations) : IAsyncApiDocumentSource
 {
     private const string InvocationId = "invocationId";
     private const string Target = "target";
@@ -96,10 +97,12 @@ internal sealed partial class SignalRDocumentSource(
         return BuildDocument(descriptor, operations, channels);
     }
 
-    private static JsonObject BuildDocument(ApiDocumentDescriptor descriptor, IEnumerable<AsyncApiOperation> operations,
+    private JsonObject BuildDocument(ApiDocumentDescriptor descriptor, IEnumerable<AsyncApiOperation> operations,
         Dictionary<string, MappedHubDescription> channels)
     {
         var document = AsyncApiDocumentBuilder.Build(descriptor, operations);
+        EnumerationAsyncApiSchemas.AddTo(document, enumerations,
+            channels.Values.Select(hub => hub.HubType.Assembly.GetName().Name!));
         foreach (var (key, channel) in document["channels"]!.AsObject())
         {
             var hub = channels[key];

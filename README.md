@@ -347,6 +347,7 @@ and [configuration source generator documentation](https://learn.microsoft.com/d
 ## AsyncAPI documentation
 
 In `Game.Host`, implement `IDocumentedHubEndpoint` to describe the hub and its operations.
+Each document includes domain enumerations from its mapped hub assemblies as string schemas in `components.schemas`. The `x-ms-enum` extension preserves IDs and optional display names.
 
 ```csharp
 using Asp.Versioning;
