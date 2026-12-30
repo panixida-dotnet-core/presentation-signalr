@@ -12,9 +12,27 @@ public sealed class HubPayloadSchemaTests
     [Fact(DisplayName = "Generated payload descriptions reject missing factories and type lists")]
     public void RejectsInvalidArguments()
     {
+        Should.Throw<ArgumentNullException>(() => HubPayloadSchema.StringEnum<DayOfWeek>(null!, nullable: false));
         Should.Throw<ArgumentNullException>(() => new HubPayloadSchema(null!));
         Should.Throw<ArgumentNullException>(() => new HubPayloadSchema(_ => new JsonObject(), null!));
         Should.Throw<ArgumentException>(() => new HubPayloadSchema(_ => new JsonObject(), [null!]));
+    }
+
+    [Fact(DisplayName = "String enum schemas preserve flag combinations and nullability")]
+    public void DescribesNullableFlags()
+    {
+        var schema = HubPayloadSchema.StringEnum(new JsonStringEnumConverter<FileAccess>(), nullable: true);
+
+        schema["type"]!.AsArray().Select(item => item!.GetValue<string>()).ShouldBe(["string", "null"]);
+        schema["enum"].ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "The string enum resolver does not provide metadata for unrelated types")]
+    public void IgnoresUnrelatedTypes()
+    {
+        var resolver = new StringEnumResolver<DayOfWeek>(new JsonStringEnumConverter<DayOfWeek>());
+
+        resolver.GetTypeInfo(typeof(int), new JsonSerializerOptions()).ShouldBeNull();
     }
 
     [Theory(DisplayName = "Changes to the JSON contract require an explicit schema context")]

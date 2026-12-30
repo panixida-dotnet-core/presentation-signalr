@@ -22,7 +22,6 @@ using Microsoft.Extensions.Options;
 
 using PANiXiDA.Core.ApiDocumentation;
 using PANiXiDA.Core.ApiDocumentation.DependencyInjection;
-using PANiXiDA.Core.ApiDocumentation.Enumerations;
 using PANiXiDA.Core.Presentation.SignalR.DependencyInjection;
 using PANiXiDA.Core.Presentation.SignalR.Documentation;
 using PANiXiDA.Core.Presentation.SignalR.Hubs;
@@ -316,8 +315,7 @@ public sealed class SignalRDocumentationTests
         mappings.Hubs.Add(new(typeof(PlainHub), "/plain", new HubDescription(descriptor,
             [new HubMethodDescription("Read", [new HubParameterDescription("id", typeof(Guid))])], _ => new HubOptions(), new Dictionary<string, ApiOperationMetadata>()), new()));
         var source = new SignalRDocumentSource(mappings, new ApiSchemaRegistry([DocumentationJsonContext.Default]),
-            new NonIntrospectingProvider(app.Services), Options.Create(new SignalRDocumentationOptions()),
-            app.Services.GetRequiredService<ApiEnumerationCatalog>());
+            new NonIntrospectingProvider(app.Services), Options.Create(new SignalRDocumentationOptions()));
         source.Generate(descriptor.Name, TestContext.Current.CancellationToken)["operations"]!.AsObject().Count.ShouldBe(1);
     }
 

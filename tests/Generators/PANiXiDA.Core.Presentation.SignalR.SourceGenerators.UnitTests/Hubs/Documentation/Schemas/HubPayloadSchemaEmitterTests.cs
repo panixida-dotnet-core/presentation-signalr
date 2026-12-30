@@ -108,6 +108,93 @@ public sealed class HubPayloadSchemaEmitterTests
         source.ShouldNotContain("\"Hidden\"");
     }
 
+    [Fact(DisplayName = "The generator supports typed and untyped string enum converters in both directions")]
+    public void EmitsSchemasForStringEnums()
+    {
+        const string declarations = """
+            using System.Text.Json.Serialization;
+
+            [JsonConverter(typeof(JsonStringEnumConverter))]
+            public enum Mode { Duel }
+
+            [JsonConverter(typeof(JsonStringEnumConverter<State>))]
+            public enum State { Ready }
+
+            [JsonConverter(typeof(StrictConverter<Kind>))]
+            public enum Kind { Match }
+
+            public sealed class StrictConverter<T>() : JsonStringEnumConverter<T>(allowIntegerValues: false)
+                where T : struct, System.Enum;
+            """;
+
+        var (result, _) = Compile(declarations + DocumentedSource("public Kind Read(Mode mode, State? state) => Kind.Match;"));
+
+        var source = result.GeneratedTrees.Single().GetText(TestContext.Current.CancellationToken).ToString();
+        source.ShouldContain("JsonStringEnumConverter<global::Mode>()");
+        source.ShouldContain("JsonStringEnumConverter<global::State>()");
+        source.ShouldContain("StrictConverter<global::Kind>()");
+    }
+
+    [Fact(DisplayName = "String enum converters that cannot be constructed by the generator require explicit metadata")]
+    public void OmitsSchemasForUnsupportedEnumConverters()
+    {
+        const string declarations = """
+            using System.Text.Json.Serialization;
+
+            [JsonConverter(typeof(InternalConverter))]
+            public enum Internal { A }
+            internal sealed class InternalConverter : JsonStringEnumConverter<Internal>;
+
+            [JsonConverter(typeof(Container.NestedConverter))]
+            public enum Nested { A }
+            public class Container
+            {
+                public sealed class NestedConverter : JsonStringEnumConverter<Nested>;
+            }
+
+            [JsonConverter(typeof(AbstractConverter))]
+            public enum Abstract { A }
+            public abstract class AbstractConverter : JsonStringEnumConverter<Abstract>;
+
+            [JsonConverter(typeof(CustomConverter))]
+            public enum Custom { A }
+            public sealed class CustomConverter : JsonStringEnumConverter<Custom>
+            {
+                private CustomConverter() { }
+                public CustomConverter(int value) { }
+            }
+
+            [JsonConverter(typeof(RequiredConverter))]
+            public enum Required { A }
+            public sealed class RequiredConverter : JsonStringEnumConverter<Required>
+            {
+                public required int Value { get; init; }
+            }
+
+            [JsonConverter(typeof(FieldConverter))]
+            public enum Field { A }
+            public sealed class FieldConverter : JsonStringEnumConverter<Field>
+            {
+                public required int Value;
+            }
+
+            [JsonConverter(typeof(JsonStringEnumConverter<Custom>))]
+            public enum Mismatched { A }
+            """;
+
+        var (result, _) = Compile(declarations + DocumentedSource("""
+            public Internal First() => default;
+            public Nested Second() => default;
+            public Abstract Third() => default;
+            public Custom Fourth() => default;
+            public Required Fifth() => default;
+            public Field Sixth() => default;
+            public Mismatched Seventh() => default;
+            """));
+
+        result.GeneratedTrees.Single().GetText(TestContext.Current.CancellationToken).ToString().ShouldNotContain("ResultSchema =");
+    }
+
     [Fact(DisplayName = "The generator defers custom and unsupported JSON contracts to explicit contexts")]
     public void OmitsSchemasForContractsThatNeedExplicitMetadata()
     {
@@ -118,7 +205,7 @@ public sealed class HubPayloadSchemaEmitterTests
             using System.Text.Json;
             using System.Text.Json.Serialization;
 
-            [JsonConverter(typeof(JsonStringEnumConverter<CustomKind>))]
+            [JsonConverter(typeof(JsonNumberEnumConverter<CustomKind>))]
             public enum CustomKind { A }
 
             public sealed record ExpandingPayload<T>(ExpandingPayload<List<T>>? Next);

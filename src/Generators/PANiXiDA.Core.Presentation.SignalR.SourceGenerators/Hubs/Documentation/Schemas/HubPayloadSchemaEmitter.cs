@@ -54,6 +54,12 @@ internal sealed class HubPayloadSchemaEmitter(bool isOutput)
             nullable = true;
         }
 
+        if (type.TypeKind == TypeKind.Enum && JsonPropertyContract.GetStringEnumConverter(type) is { } converter)
+        {
+            return HubMetadataNames.Documentation + "HubPayloadSchema.StringEnum(new " + converter +
+                "(), nullable: " + (nullable ? "true" : "false") + ")";
+        }
+
         if (JsonPropertyContract.HasCustomContract(type))
         {
             return null;
